@@ -2,7 +2,7 @@
 
 A shared take-home pay leaderboard. Competitors log each payment they receive and the date it arrived. Each game lasts one calendar quarter (Jan–Mar, Apr–Jun, Jul–Sep, Oct–Dec).
 
-The page is hosted free on GitHub Pages, and the data is saved free in Google Firebase (Firestore). The board is locked with a shared PIN.
+The page is hosted free on GitHub Pages, and the data is saved free in Google Firebase (Firestore). Each person joins with their own name and PIN, and can only log their own payments.
 
 ## Files
 
@@ -15,68 +15,43 @@ The page is hosted free on GitHub Pages, and the data is saved free in Google Fi
 
 ---
 
-## Step 1: Create the Firebase project (about 5 minutes)
+## Step 1: Create the Firebase project
 
-1. Go to <https://console.firebase.google.com> and sign in with a Google account.
-2. Click **Create a project** (or **Add project**). Name it something like `payday-race`.
-3. When it asks about Google Analytics, you can turn it **off**. Click **Create project**.
-4. In the left menu, open **Build → Firestore Database** and click **Create database**.
-5. Pick a location close to you (for example `us-central`), then choose **Start in production mode**. Click **Create**.
+Create a project at <https://console.firebase.google.com>, then open **Firestore Database** and click **Create database** (Standard edition, a US location, **production mode**).
 
-You stay on the free **Spark** plan. You don't need to add a credit card.
+## Step 2: App settings
 
-## Step 2: Get your app settings and paste them in
+Copy the `firebaseConfig` values from Firebase (gear icon → Project settings → Your apps → web app) into `firebase-config.js`.
 
-1. In Firebase, click the **gear icon → Project settings**.
-2. Scroll to **Your apps** and click the **web icon `</>`**.
-3. Give it a nickname (for example `payday-race-web`). Leave "Firebase Hosting" **unchecked**. Click **Register app**.
-4. Firebase shows a block of code with `const firebaseConfig = { ... }`. Copy the values inside the braces.
-5. Open `firebase-config.js` and replace each `PASTE_...` value with the matching value from Firebase. Keep the quotes and commas.
+## Step 3: Security rules
 
-These values aren't secret. Every Firebase web app includes them in its page.
+In **Firestore Database → Rules**, replace everything with the contents of `firestore.rules` and click **Publish**. Do this again whenever `firestore.rules` changes.
 
-## Step 3: Turn on the security rules
+## Step 4: Turn on Anonymous sign-in
 
-1. In Firebase, go to **Firestore Database → Rules**.
-2. Delete everything in the editor.
-3. Open `firestore.rules`, copy all of it and paste it into the editor.
-4. Click **Publish**.
+In Firebase, open **Authentication** (under Build or Security) → **Get started** if shown → **Sign-in method** → **Anonymous** → **Enable** → **Save**.
+This lets each phone be remembered as the person who signed in on it. Nobody needs an email or password.
 
-## Step 4: Put the files on GitHub
+## Step 5: GitHub Pages
 
-1. Open your **Earned-Income-Competition** repo on github.com.
-2. Click **Add file → Upload files** and drag in all the files from this folder.
-3. Click **Commit changes**.
-4. Go to **Settings → Pages**. Under **Build and deployment**, set **Source** to **Deploy from a branch**, choose the **main** branch and the **/ (root)** folder, then **Save**.
-5. Wait a minute or two, then refresh. GitHub shows your link, which looks like  
-   `https://YOUR-USERNAME.github.io/Earned-Income-Competition/`
+In the repo, **Settings → Pages** → Source **Deploy from a branch** → **main** and **/ (root)** → **Save**.
+The app lives at `https://thetruemichaelthompson.github.io/Earned-Income-Competition/`.
 
-Note: GitHub Pages is free for **public** repos. A private repo needs a paid GitHub plan for Pages. The PIN still protects the data either way, because the data isn't stored in the repo.
+## Step 6: Start a race and invite people
 
-## Step 5: Create the board
+1. Open the app and tap **Start a new race**.
+2. Sign up with your name and a PIN (4–8 digits).
+3. Tap **Invite** and have each person scan the QR code with their phone camera. They choose their own name and PIN.
 
-1. Open your link.
-2. Type a PIN of **at least 6 characters** and tap **Open the board**.
-3. The first time, it says no board uses that PIN yet. Type the PIN again in **Confirm PIN** and tap **Create a new board**.
-4. Add the competitors under **Competitors**.
+**How the PINs work:** each person can only add or delete their own payments. Their phone remembers them. They only need their PIN to sign in on a new phone, or after **Sign out on this phone**.
 
-Share the link and the PIN with everyone else. They type the PIN once, and their phone remembers it.
+**Adding it to a home screen:** open the invite link, tap **Share → Add to Home Screen** on iPhone or **⋮ → Add to Home screen** on Android. On iPhone, the home-screen app keeps separate storage from Safari, so the first time you open it, choose **I've played before** and sign in with your name and PIN.
 
-**About the PIN:** a longer PIN is safer. Anyone who has the link and the PIN can add or delete payments. A short phrase such as `blue-taco-2027` is much harder to guess than six digits.
-**If you forget the PIN,** the board can't be opened again. Keep it somewhere safe.
-
-## Step 6: Add it to the home screen
-
-- **iPhone (Safari):** open the link, tap **Share → Add to Home Screen**.
-- **Android (Chrome):** open the link, tap **⋮ → Add to Home screen** (or **Install app**).
-
-It opens full-screen with its own icon, like a normal app.
-
----
+**Forgotten PIN:** the race owner can delete that person's entry in Firebase (**Firestore Database → Data → boards → your race → players** and **secrets**). They can then join again under the same name, but their old payments stay under the old entry.
 
 ## Good to know
 
 - **Cost:** the Firebase free tier allows 50,000 reads and 20,000 writes per day. A handful of people logging paychecks uses a tiny fraction of that.
 - **Your data:** you can see every saved payment in Firebase under **Firestore Database → Data → boards**.
-- **Locking a phone:** the **Lock this phone** button at the bottom makes that phone forget the PIN.
+- **Signing out:** **Sign out on this phone**, at the bottom of the page, makes that phone forget who's signed in.
 - **Changing the app later:** edit the files in the repo. GitHub Pages updates within a minute or two, and the saved data isn't affected.
