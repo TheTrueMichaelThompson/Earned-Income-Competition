@@ -1,0 +1,53 @@
+rules_version = '2';
+
+// Payday race security rules.
+// Each board lives at boards/<id>, where <id> is a scrambled version of its PIN.
+// Nobody can list the boards, so you can only reach a board by knowing its PIN.
+// The rules also check that every saved value has the right shape.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /boards/{board} {
+      // The board document itself is never read or written, and boards can't be listed.
+      allow read, write: if false;
+
+      // Marker that says "a board with this PIN exists".
+      match /meta/{docId} {
+        allow get: if docId == 'info';
+        allow create: if docId == 'info'
+          && request.resource.data.keys().hasOnly(['created'])
+          && request.resource.data.created is int;
+        allow update, delete: if false;
+      }
+
+      // Competitors on this board.
+      match /players/{playerId} {
+        allow read: if exists(/databases/$(database)/documents/boards/$(board)/meta/info);
+        allow create: if exists(/databases/$(database)/documents/boards/$(board)/meta/info)
+          && request.resource.data.keys().hasOnly(['name', 'n'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 24
+          && request.resource.data.n is int;
+        allow update, delete: if false;
+      }
+
+      // Payments on this board.
+      match /entries/{entryId} {
+        allow read, delete: if exists(/databases/$(database)/documents/boards/$(board)/meta/info);
+        allow create: if exists(/databases/$(database)/documents/boards/$(board)/meta/info)
+          && request.resource.data.keys().hasOnly(['player', 'date', 'amount', 'at'])
+          && request.resource.data.player is string
+          && request.resource.data.player.size() <= 40
+          && request.resource.data.date is string
+          && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.amount < 1000000
+          && request.resource.data.at is int;
+        allow update: if false;
+      }
+    }
+  }
+}

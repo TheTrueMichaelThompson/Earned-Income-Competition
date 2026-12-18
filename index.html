@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Payday race</title>
+<meta name="description" content="A shared take-home pay leaderboard. Each game lasts one calendar quarter.">
+<meta name="theme-color" content="#0b6e4f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Payday race">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#14161b;--road:#23262e;--panel:#1c1f26;--line:#30343e;--ink:#f2f2ee;--dim:#a3a7b0;--yel:#ffcc00;--grn:#0b6e4f;--red:#ff6b6b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-weight:900;line-height:1.05;margin:0}
+h2{font-size:22px;margin-bottom:14px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--grn);border-bottom:6px solid var(--yel);padding-top:env(safe-area-inset-top)}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding-block:18px}
+header h1{font-size:clamp(32px,6vw,48px)}
+header p{margin:2px 0 0;color:#d6efe5;font-size:15px}
+.gamepick{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.28);border-radius:10px;padding:6px 6px 6px 14px}
+.gamepick label{font-weight:700;color:#e8f5ef;font-size:15px}
+.gamepick select{width:auto;min-height:44px;background:var(--yel);color:#111;border:0;border-radius:7px;font-weight:800;padding:6px 10px}
+</style>
+<header>
+  <div class="wrap">
+    <div>
+      <h1>Payday race</h1>
+      <p id="sub">Log every take-home payment. Most money by the end of the quarter wins.</p>
+    </div>
+    <div class="gamepick">
+      <label for="game">Game</label>
+      <select id="game"></select>
+    </div>
+  </div>
+</header>
+
+<style>
+#race{background:var(--road);padding:26px 0 30px}
+#lead{font-size:clamp(22px,4vw,32px);font-weight:900;margin:0 0 6px;line-height:1.15}
+#lead em{font-style:normal;color:var(--yel)}
+#clock{color:var(--dim);margin:0 0 18px;font-weight:600}
+.lane{margin-bottom:16px}
+.who{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}
+.who b{font-size:19px}
+.who span{font-size:22px;font-weight:900;font-variant-numeric:tabular-nums}
+.road{position:relative;height:64px;background:#2e323b;border-radius:6px;overflow:hidden;
+ background-image:repeating-linear-gradient(90deg,#f2f2ee55 0 26px,transparent 26px 52px);background-size:100% 3px;background-repeat:no-repeat;background-position:0 50%}
+.road::after{content:"";position:absolute;right:0;top:0;bottom:0;width:14px;
+ background:repeating-conic-gradient(#fff 0 25%,#111 0 50%) 0 0/14px 14px}
+.trail{position:absolute;left:0;top:0;bottom:0;transition:width .7s cubic-bezier(.2,.8,.2,1);opacity:.22}
+.car{position:absolute;top:8px;width:84px;height:48px;transition:left .7s cubic-bezier(.2,.8,.2,1)}
+.place{display:inline-block;background:var(--ink);color:#111;border-radius:5px;font-size:13px;font-weight:800;padding:1px 7px;margin-right:8px;vertical-align:3px}
+.crown{color:var(--yel);font-size:14px;font-weight:800;margin-left:8px}
+.note{font-size:13px;color:var(--dim);margin:10px 0 0}
+</style>
+<section id="race" aria-live="polite">
+  <div class="wrap">
+    <p id="lead">Loading the leaderboard…</p>
+    <p id="clock"></p>
+    <div id="lanes"></div>
+    <p class="note" id="status"></p>
+  </div>
+</section>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:28px;padding-block:28px}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+form label{display:block;font-size:14px;font-weight:700;color:var(--dim);margin-bottom:4px}
+form .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+input,select{width:100%;min-height:46px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.go{width:100%;min-height:50px;border:0;border-radius:9px;background:var(--yel);color:#111;font-weight:900;font-size:18px}
+.go:disabled{opacity:.5;cursor:not-allowed}
+#msg{min-height:22px;font-size:14px;margin:10px 0 0}
+.hint{font-size:13px;color:var(--dim);margin:-4px 0 12px}
+.comps{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{display:inline-flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:700}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%}
+.add{display:flex;gap:8px}
+.add button{flex:none;border:1px solid var(--yel);background:none;color:var(--yel);border-radius:8px;padding:0 16px;min-height:46px;font-weight:800}
+</style>
+<div class="wrap grid">
+  <div class="card">
+    <h2>Log a payment</h2>
+    <form id="f" autocomplete="off">
+      <div class="row">
+        <div><label for="who">Competitor</label><select id="who"></select></div>
+        <div><label for="day">Date received</label><input id="day" type="date"></div>
+      </div>
+      <div style="margin-bottom:12px"><label for="amt">Take-home amount ($)</label><input id="amt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="e.g. 842.17"></div>
+      <p class="hint">What actually landed in your account: a paycheck, a rideshare payout, a cash-out.</p>
+      <button class="go" id="save" type="submit" disabled>Add to the board</button>
+      <p id="msg" role="status"></p>
+    </form>
+    <div class="comps">
+      <h2>Competitors</h2>
+      <div class="chips" id="chips"></div>
+      <form class="add" id="addf" autocomplete="off">
+        <input id="newname" maxlength="24" placeholder="Add a competitor's name" aria-label="New competitor name">
+        <button type="submit">Add</button>
+      </form>
+    </div>
+  </div>
+
+  <div>
+    <style>
+    .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:24px}
+    .stat{background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--c);border-radius:12px;padding:16px 18px}
+    .stat h3{margin:0 0 10px;font-size:18px}
+    .stat dl{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:0}
+    .stat dt{font-size:13px;color:var(--dim)}
+    .stat dd{margin:0;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+    #chart{width:100%;height:240px;display:block}
+    .cw{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 18px 10px}
+    </style>
+    <h2 id="sthead">This game's numbers</h2>
+    <div class="stats" id="stats"></div>
+    <div class="cw">
+      <h2 style="font-size:18px">Take-home, running total</h2>
+      <svg id="chart" role="img" aria-label="Cumulative take-home pay by competitor across the game"></svg>
+    </div>
+  </div>
+</div>
+
+<style>
+.lower{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;padding-bottom:40px}
+@media(max-width:820px){.lower{grid-template-columns:minmax(0,1fr)}}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--dim);font-weight:700}
+td.n,th.n{text-align:right}
+.del{border:1px solid var(--line);background:none;border-radius:7px;padding:6px 10px;min-height:36px;color:var(--dim);font-size:14px}
+.del.sure{border-color:var(--red);color:var(--red)}
+.win{color:var(--yel);font-weight:800}
+</style>
+<div class="wrap lower">
+  <section>
+    <h2 id="loghead">Payments this game</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Date</th><th>Competitor</th><th class="n">Take-home</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+  <section>
+    <h2>Past games</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Game</th><th>Winner</th><th class="n">Total</th><th class="n">Won by</th></tr></thead>
+        <tbody id="past"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<style>
+footer{border-top:1px solid var(--line);padding:18px 0 calc(24px + env(safe-area-inset-bottom));color:var(--dim);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+footer button{border:1px solid var(--line);background:none;border-radius:8px;padding:8px 14px;min-height:44px;color:var(--ink)}
+#lock{position:fixed;inset:0;z-index:10;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px 18px calc(24px + env(safe-area-inset-bottom))}
+#lock.on{display:flex}
+#lock .box{width:100%;max-width:420px}
+#lock .badge{height:10px;background:repeating-linear-gradient(90deg,var(--yel) 0 30px,transparent 30px 50px);margin-bottom:22px;border-radius:2px}
+#lock h1{font-size:40px;margin-bottom:8px}
+#lock p{color:var(--dim);margin:0 0 18px}
+#lock label{display:block;font-size:14px;font-weight:700;color:var(--dim);margin:12px 0 4px}
+#lock .go{margin-top:16px}
+#lmsg{min-height:22px;font-size:14px;margin:12px 0 0;color:var(--red)}
+#mkbox{display:none;margin-top:6px;padding-top:14px;border-top:1px solid var(--line)}
+#mkbox.on{display:block}
+</style>
+<footer>
+  <div class="wrap">
+    <span id="boardnote">Shared board · locked with a PIN</span>
+    <button id="lockbtn" type="button">Lock this phone</button>
+  </div>
+</footer>
+
+<section id="lock" aria-labelledby="locktitle">
+  <div class="box">
+    <div class="badge"></div>
+    <h1 id="locktitle">Payday race</h1>
+    <p id="lockintro">Enter the board PIN to join the race. You only need to do this once on each phone.</p>
+    <form id="pinf" autocomplete="off">
+      <label for="pin">Board PIN</label>
+      <input id="pin" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" minlength="6" placeholder="At least 6 characters">
+      <button class="go" id="pingo" type="submit">Open the board</button>
+      <div id="mkbox">
+        <p style="margin:0 0 4px">No board uses that PIN yet. To start a new one with it, type it again.</p>
+        <label for="pin2">Confirm PIN</label>
+        <input id="pin2" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="go" id="mkgo" type="button">Create a new board</button>
+      </div>
+      <p id="lmsg" role="status"></p>
+    </form>
+  </div>
+</section>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import { getFirestore, collection, doc, addDoc, deleteDoc, getDoc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { firebaseConfig } from './firebase-config.js';
+
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLORS=['#ffcc00','#4cc9f0','#ff6b6b','#9be564','#c792ea','#ff9f43','#f78fb3','#7bed9f'];
+const QN=['Jan – Mar','Apr – Jun','Jul – Sep','Oct – Dec'];
+const KEY='payrace-board';
+let fs=null,board='',players=[],entries=[],game='',gotP=false,unsub=[];
+
+/* ---------- storage helpers (phone-only conveniences) ---------- */
+const store={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+
+/* ---------- dates & games ---------- */
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const today=()=>ymd(new Date());
+const money=n=>'$'+Math.round(n).toLocaleString();
+const money2=n=>'$'+n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const colorOf=p=>COLORS[(p.n||0)%COLORS.length];
+/* A game is a calendar quarter, keyed like "2027-Q1". */
+const gameOf=s=>s.slice(0,4)+'-Q'+(Math.floor((+s.slice(5,7)-1)/3)+1);
+function bounds(g){const y=+g.slice(0,4),q=+g.slice(-1);return{start:ymd(new Date(y,(q-1)*3,1)),end:ymd(new Date(y,q*3,0))}}
+const label=g=>`Q${g.slice(-1)} ${g.slice(0,4)} (${QN[+g.slice(-1)-1]})`;
+const curGame=()=>gameOf(today());
+const allGames=()=>[...new Set([curGame(),...entries.map(e=>gameOf(e.date))])].sort().reverse();
+
+function standings(g){
+  return players.map(p=>{
+    const es=entries.filter(e=>e.player===p.id&&gameOf(e.date)===g);
+    const total=es.reduce((a,e)=>a+(+e.amount||0),0);
+    const last=es.reduce((a,e)=>e.date>a?e.date:a,'');
+    return{p,total,count:es.length,biggest:Math.max(0,...es.map(e=>+e.amount||0)),last};
+  }).sort((a,b)=>b.total-a.total);
+}
+
+const carSvg=c=>`<svg viewBox="0 0 84 48" width="84" height="48" aria-hidden="true">
+<rect x="10" y="5" width="66" height="38" rx="12" fill="${c}"/>
+<rect x="48" y="10" width="16" height="28" rx="5" fill="#14161b" opacity=".75"/>
+<rect x="20" y="11" width="12" height="26" rx="4" fill="#14161b" opacity=".55"/>
+<rect x="14" y="1" width="14" height="6" rx="2" fill="#111"/><rect x="56" y="1" width="14" height="6" rx="2" fill="#111"/>
+<rect x="14" y="41" width="14" height="6" rx="2" fill="#111"/><rect x="56" y="41" width="14" height="6" rx="2" fill="#111"/>
+<rect x="74" y="9" width="5" height="8" rx="2" fill="#fff8c0"/><rect x="74" y="31" width="5" height="8" rx="2" fill="#fff8c0"/></svg>`;
+
+/* ---------- rendering ---------- */
+function renderGamePicker(){
+  const sel=$('game'),gs=allGames();
+  if(!game||!gs.includes(game))game=curGame();
+  const k=gs.join();
+  if(sel.dataset.k!==k){sel.dataset.k=k;sel.innerHTML=gs.map(g=>`<option value="${g}">${esc(label(g))}${g===curGame()?' · now':''}</option>`).join('')}
+  sel.value=game;
+}
+
+function render(){
+  renderGamePicker();
+  const S=standings(game),{start,end}=bounds(game),t=today(),live=game===curGame();
+  $('sthead').textContent=`Numbers for ${label(game)}`;
+  $('loghead').textContent=`Payments in ${label(game)}`;
+  const dayMs=864e5,left=Math.round((pd(end)-pd(t))/dayMs)+1,total=Math.round((pd(end)-pd(start))/dayMs)+1;
+  $('clock').textContent=live?`${left} day${left===1?'':'s'} left in this game · ends ${pd(end).toLocaleDateString(undefined,{month:'long',day:'numeric'})}`:
+    `Final result · ${pd(start).toLocaleDateString(undefined,{month:'short',day:'numeric'})} to ${pd(end).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}`;
+  const lead=$('lead');
+  if(!players.length){
+    lead.textContent=gotP?'Add the competitors to start the race.':'Loading the leaderboard…';
+    $('lanes').innerHTML='';
+  }else{
+    const top=S[0].total,second=S[1]?S[1].total:0,verb=live?'leads':'won';
+    if(top<=0) lead.innerHTML=live?`No payments logged this game yet. <em>First payday sets the pace.</em>`:'No payments were logged in this game.';
+    else if(S.length>1&&top===second) lead.innerHTML=`Dead even at <em>${esc(money2(top))}</em>.`;
+    else if(S.length>1) lead.innerHTML=`${esc(S[0].p.name)} ${verb} by <em>${esc(money2(top-second))}</em>.`;
+    else lead.innerHTML=`${esc(S[0].p.name)} is on <em>${esc(money2(top))}</em>. Add a rival!`;
+    $('lanes').innerHTML=S.map((s,i)=>{
+      const pct=top>0?s.total/top:0,c=colorOf(s.p);
+      const crown=!live&&i===0&&top>0&&(S.length<2||top>second)?'<span class="crown">Winner</span>':'';
+      return `<div class="lane"><div class="who"><b><span class="place">${i+1}</span>${esc(s.p.name)}${crown}</b><span>${esc(money2(s.total))}</span></div>
+      <div class="road"><div class="trail" style="width:calc((100% - 100px) * ${pct} + 40px);background:${c}"></div>
+      <div class="car" style="left:calc((100% - 100px) * ${pct})">${carSvg(c)}</div></div></div>`;
+    }).join('');
+  }
+  $('stats').innerHTML=S.map(s=>`<div class="stat" style="--c:${colorOf(s.p)}"><h3>${esc(s.p.name)}</h3><dl>
+    <div><dt>Total take-home</dt><dd>${money(s.total)}</dd></div><div><dt>Payments</dt><dd>${s.count}</dd></div>
+    <div><dt>Biggest payment</dt><dd>${s.biggest?money(s.biggest):'–'}</dd></div><div><dt>Average payment</dt><dd>${s.count?money(s.total/s.count):'–'}</dd></div>
+    <div><dt>Last paid</dt><dd style="font-size:18px">${s.last?esc(pd(s.last).toLocaleDateString(undefined,{month:'short',day:'numeric'})):'–'}</dd></div>
+    <div><dt>${live?'Pace for quarter':'Per week'}</dt><dd>${s.total?money(live?s.total/Math.max(1,total-left+1)*total:s.total/(total/7)):'–'}</dd></div>
+  </dl></div>`).join('');
+  renderRows();renderPast();renderChips();renderSelect();draw();
+}
+
+function renderRows(){
+  const pm=Object.fromEntries(players.map(p=>[p.id,p]));
+  const es=entries.filter(e=>gameOf(e.date)===game).sort((a,b)=>b.date.localeCompare(a.date)||(b.at||0)-(a.at||0));
+  $('rows').innerHTML=es.length?es.map(e=>{
+    const p=pm[e.player];
+    return `<tr><td>${esc(pd(e.date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}))}</td>
+    <td><span class="dot" style="margin-right:6px;background:${p?colorOf(p):'#777'}"></span>${esc(p?p.name:'Removed')}</td>
+    <td class="n">${money2(+e.amount||0)}</td>
+    <td class="n"><button class="del" data-id="${esc(e.id)}">Delete</button></td></tr>`;
+  }).join(''):`<tr><td colspan="4" style="color:var(--dim)">No payments in this game yet.</td></tr>`;
+}
+
+function renderPast(){
+  const done=allGames().filter(g=>g<curGame());
+  $('past').innerHTML=done.length?done.map(g=>{
+    const S=standings(g);
+    if(!S.length||S[0].total<=0)return `<tr><td>${esc(label(g))}</td><td colspan="3" style="color:var(--dim)">No payments</td></tr>`;
+    const m=S[0].total-(S[1]?S[1].total:0);
+    return `<tr><td>${esc(label(g))}</td><td class="win">${m>0||S.length<2?esc(S[0].p.name):'Tie'}</td><td class="n">${money(S[0].total)}</td><td class="n">${S.length>1?money(m):'–'}</td></tr>`;
+  }).join(''):`<tr><td colspan="4" style="color:var(--dim)">The first game ends ${esc(pd(bounds(curGame()).end).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'}))}. Winners show up here.</td></tr>`;
+}
+
+function renderChips(){
+  $('chips').innerHTML=players.map(p=>`<span class="chip"><span class="dot" style="background:${colorOf(p)}"></span>${esc(p.name)}</span>`).join('')||'<span style="color:var(--dim)">No competitors yet.</span>';
+}
+
+function renderSelect(){
+  const sel=$('who'),cur=sel.value||store.get('payrace-me'),k=players.map(p=>p.id+p.name).join();
+  if(sel.dataset.k===k)return;
+  sel.dataset.k=k;
+  sel.innerHTML=players.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  if(players.some(p=>p.id===cur))sel.value=cur;
+}
+
+function draw(){
+  const svg=$('chart'),W=svg.clientWidth||600,H=240,pl=60,pr=14,pt=12,pb=28;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const{start,end}=bounds(game),t=today();
+  const days=[];for(let d=pd(start);ymd(d)<=end;d.setDate(d.getDate()+1))days.push(ymd(d));
+  if(!players.length){svg.innerHTML='';return}
+  const stop=end<t?end:t;
+  const series=players.map(p=>{let s=0;return{p,pts:days.map(d=>{if(d>stop)return null;entries.forEach(e=>{if(e.player===p.id&&e.date===d)s+=+e.amount||0});return s})}});
+  const mx=Math.max(1,...series.flatMap(s=>s.pts.filter(v=>v!=null)));
+  const x=i=>pl+(W-pl-pr)*i/(days.length-1),y=v=>pt+(H-pt-pb)*(1-v/mx);
+  let g='';
+  for(let k=0;k<=3;k++){const v=mx*k/3;g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="#30343e"/><text x="${pl-8}" y="${y(v)+4}" text-anchor="end" fill="#a3a7b0" font-size="12">${esc(money(v))}</text>`}
+  days.forEach((d,i)=>{if(d.endsWith('-01')){const mo=pd(d).toLocaleDateString(undefined,{month:'short'});g+=`<line x1="${x(i)}" x2="${x(i)}" y1="${pt}" y2="${H-pb}" stroke="#30343e" stroke-dasharray="3 4"/><text x="${x(i)+4}" y="${H-8}" fill="#a3a7b0" font-size="12">${esc(mo)}</text>`}});
+  const ti=days.indexOf(t);
+  if(ti>0)g+=`<line x1="${x(ti)}" x2="${x(ti)}" y1="${pt}" y2="${H-pb}" stroke="#ffcc00" stroke-opacity=".5"/>`;
+  series.forEach(s=>{
+    const pts=s.pts.map((v,i)=>v==null?null:[x(i),y(v)]).filter(Boolean);
+    if(!pts.length)return;
+    const c=colorOf(s.p),last=pts[pts.length-1];
+    g+=`<polyline fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round" points="${pts.map(p=>p.join(',')).join(' ')}"/><circle cx="${last[0]}" cy="${last[1]}" r="5" fill="${c}"/>`;
+  });
+  svg.innerHTML=g;
+}
+const ro=new ResizeObserver(draw);ro.observe($('chart'));
+
+/* ---------- Firestore paths: everything lives under boards/<id derived from the PIN> ---------- */
+const col=name=>collection(fs,'boards',board,name);
+async function boardIdFor(pin){
+  const bytes=new TextEncoder().encode('earned-income-competition|'+pin.trim());
+  const hash=await crypto.subtle.digest('SHA-256',bytes);
+  return[...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,40);
+}
+
+const msg=(t,bad)=>{$('msg').textContent=t;$('msg').style.color=bad?'var(--red)':'var(--yel)'};
+const fail=e=>e&&e.code==='permission-denied'?'The database refused that. Check the numbers, or that the security rules are set up.':e&&e.code==='resource-exhausted'?'The free daily limit was reached. Try again tomorrow.':'Couldn’t save just now. Check your connection and try again.';
+
+function startListening(){
+  unsub.forEach(u=>u());unsub=[];
+  const timer=setTimeout(()=>{$('status').textContent='Can’t reach the shared board yet; numbers may be out of date.'},10000);
+  const ok=snap=>{if(!snap.metadata.fromCache){clearTimeout(timer);$('status').textContent=''}};
+  const err=e=>{clearTimeout(timer);console.error(e);$('status').textContent=e.code==='permission-denied'?'The database refused to share the board. Check the security rules in Firebase.':'Lost connection to the shared board. Reload to reconnect.'};
+  unsub.push(onSnapshot(col('players'),{includeMetadataChanges:true},snap=>{
+    players=snap.docs.map(d=>({id:d.id,...d.data()})).filter(p=>typeof p.name==='string').sort((a,b)=>(a.n||0)-(b.n||0));gotP=true;ok(snap);
+    $('save').disabled=!players.length;render();
+  },err));
+  unsub.push(onSnapshot(col('entries'),{includeMetadataChanges:true},snap=>{
+    entries=snap.docs.map(d=>({id:d.id,...d.data()})).filter(e=>typeof e.date==='string'&&/^\d{4}-\d\d-\d\d$/.test(e.date));ok(snap);render();
+  },err));
+}
+
+/* ---------- PIN screen ---------- */
+const lmsg=t=>$('lmsg').textContent=t;
+function showLock(intro){
+  if(intro)$('lockintro').textContent=intro;
+  $('lock').classList.add('on');$('mkbox').classList.remove('on');$('pin').value='';$('pin2').value='';lmsg('');
+  setTimeout(()=>$('pin').focus(),50);
+}
+function openBoard(id){
+  board=id;store.set(KEY,id);$('lock').classList.remove('on');startListening();
+}
+$('pinf').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const pin=$('pin').value.trim();
+  if(pin.length<6)return lmsg('The PIN needs at least 6 characters.');
+  $('pingo').disabled=true;lmsg('');
+  try{
+    const id=await boardIdFor(pin);
+    const info=await getDoc(doc(fs,'boards',id,'meta','info'));
+    if(info.exists())openBoard(id);
+    else{$('mkbox').classList.add('on');$('pin2').focus()}
+  }catch(err){console.error(err);lmsg(err.code==='permission-denied'?'The database refused. Make sure the security rules are published in Firebase.':'Couldn’t reach the database. Check your connection.')}
+  $('pingo').disabled=false;
+});
+$('mkgo').addEventListener('click',async()=>{
+  const pin=$('pin').value.trim();
+  if(pin.length<6)return lmsg('The PIN needs at least 6 characters.');
+  if($('pin2').value.trim()!==pin)return lmsg('The two PINs don’t match.');
+  $('mkgo').disabled=true;
+  try{
+    const id=await boardIdFor(pin);
+    await setDoc(doc(fs,'boards',id,'meta','info'),{created:Date.now()});
+    openBoard(id);
+  }catch(err){console.error(err);lmsg('Couldn’t create the board. Make sure the security rules are published in Firebase.')}
+  $('mkgo').disabled=false;
+});
+$('lockbtn').addEventListener('click',()=>{
+  unsub.forEach(u=>u());unsub=[];store.del(KEY);board='';players=[];entries=[];gotP=false;render();
+  showLock('This phone is locked. Enter the board PIN to open it again.');
+});
+
+/* ---------- controls ---------- */
+$('game').addEventListener('change',()=>{game=$('game').value;render()});
+$('who').addEventListener('change',()=>store.set('payrace-me',$('who').value));
+$('day').value=today();
+
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(!board)return msg('Open the board with its PIN first.',true);
+  const player=$('who').value,date=$('day').value,a=parseFloat($('amt').value)||0;
+  if(!player)return msg('Add a competitor first.',true);
+  if(!date)return msg('Pick the date you got paid.',true);
+  if(date>today())return msg('That date is in the future. Log payments once they arrive.',true);
+  if(a<=0||a>=1e6)return msg('Enter the take-home amount.',true);
+  $('save').disabled=true;
+  try{
+    await addDoc(col('entries'),{player,date,amount:Math.round(a*100)/100,at:Date.now()});
+    $('amt').value='';
+    const name=(players.find(p=>p.id===player)||{}).name||'';
+    const g=gameOf(date);if(g!==game){game=g;render()}
+    msg(`Logged ${money2(a)} for ${name}.`);
+  }catch(err){console.error(err);msg(fail(err),true)}
+  $('save').disabled=false;
+});
+
+$('addf').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const name=$('newname').value.trim().slice(0,24);
+  if(!name||!board)return;
+  if(players.some(p=>p.name.toLowerCase()===name.toLowerCase()))return msg('That competitor is already on the board.',true);
+  const n=players.reduce((a,p)=>Math.max(a,(p.n||0)+1),0);
+  try{await addDoc(col('players'),{name,n});$('newname').value='';msg(`${name} joined the race.`)}catch(err){console.error(err);msg(fail(err),true)}
+});
+
+$('rows').addEventListener('click',async e=>{
+  const b=e.target.closest('.del');if(!b||!board)return;
+  if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Sure?';setTimeout(()=>{b.classList.remove('sure');b.textContent='Delete'},3000);return}
+  b.disabled=true;
+  try{await deleteDoc(doc(fs,'boards',board,'entries',b.dataset.id))}catch(err){b.disabled=false;console.error(err);msg(fail(err),true)}
+});
+
+/* ---------- start ---------- */
+render();
+if(!firebaseConfig||!firebaseConfig.projectId||/PASTE/.test(JSON.stringify(firebaseConfig))){
+  $('lead').textContent='Almost there: paste your Firebase settings into firebase-config.js.';
+  $('status').textContent='See README.md, step 2.';
+}else{
+  fs=getFirestore(initializeApp(firebaseConfig));
+  const saved=store.get(KEY);
+  if(saved)openBoard(saved);else showLock();
+}
+</script>
+</body>
+</html>
